@@ -11,10 +11,18 @@ export function nextStep(game) {
   return DRAFT_ORDER[game?.actions?.length ?? 0] ?? null;
 }
 
-export function teamPicks(game, team) {
+function teamActions(game, team, type) {
   const side = game.blue === team ? 'blue' : 'red';
   return game.actions.flatMap((champion, index) =>
-    DRAFT_ORDER[index]?.type === 'pick' && DRAFT_ORDER[index].side === side ? [champion] : []);
+    DRAFT_ORDER[index]?.type === type && DRAFT_ORDER[index].side === side ? [champion] : []);
+}
+
+export function teamPicks(game, team) {
+  return teamActions(game, team, 'pick');
+}
+
+export function teamBans(game, team) {
+  return teamActions(game, team, 'ban');
 }
 
 export function unavailableChampions(series, gameIndex) {
@@ -99,4 +107,21 @@ export function depthTrajectory(series, roster) {
     points.push({ label: `After game ${index + 1}`, depth: teamDepth(roster, picksThrough(series, index)) });
   });
   return points;
+}
+
+// Every ban one team has cast this series, grouped by the roles of the other roster's comfort pools it hit.
+export function banTargets(series, roster, banningTeam) {
+  const roles = ROLES.map((role) => ({ role, bans: [] }));
+  const missed = [];
+  let landed = 0;
+  series.games.forEach((game, index) => {
+    for (const champion of teamBans(game, banningTeam)) {
+      const ban = { game: index + 1, champion };
+      const hit = roles.filter(({ role }) => (roster[role] ?? []).includes(champion));
+      hit.forEach(({ bans }) => bans.push(ban));
+      if (hit.length) landed++;
+      else missed.push(ban);
+    }
+  });
+  return { roles, missed, landed };
 }

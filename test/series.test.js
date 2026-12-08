@@ -173,3 +173,30 @@ test('depthTrajectory adds a point per finished game and depth falls as picks bu
   assert.equal(points[1].depth.count, 1, 'each two-deep role is down to one champion');
   assert.ok(points[1].depth.count < points[0].depth.count);
 });
+
+test('teamBans follows the blue-side assignment and ignores picks', async () => {
+  const { teamBans } = await import('../src/series.js');
+  const game = { blue: 'us', actions: Array.from({ length: 20 }, (_, i) => `S${i}`) };
+  assert.deepEqual(teamBans(game, 'us'), ['S0', 'S2', 'S4', 'S13', 'S15']);
+  assert.deepEqual(teamBans(game, 'them'), ['S1', 'S3', 'S5', 'S12', 'S14']);
+  assert.deepEqual(teamBans({ blue: 'them', actions: ['S0', 'S1'] }, 'them'), ['S0']);
+});
+
+test('banTargets groups one team\'s bans by the comfort-pool roles they hit, game by game', async () => {
+  const { banTargets } = await import('../src/series.js');
+  const roster = { top: ['A', 'B'], jungle: ['C'], mid: ['D'], bot: ['E'], support: ['F', 'A'] };
+  // Game 1: we are blue, so the opponent bans on red steps 1, 3 and 5.
+  const game1 = { blue: 'us', actions: ['x0', 'A', 'x2', 'D', 'x4', 'Z'] };
+  // Game 2: the opponent is blue and bans first.
+  const game2 = { blue: 'them', actions: ['C', 'A'] };
+  const result = banTargets({ games: [game1, game2] }, roster, 'them');
+  assert.deepEqual(result.roles.map((r) => r.role), ROLES);
+  const byRole = Object.fromEntries(result.roles.map((r) => [r.role, r.bans]));
+  assert.deepEqual(byRole.top, [{ game: 1, champion: 'A' }]);
+  assert.deepEqual(byRole.jungle, [{ game: 2, champion: 'C' }]);
+  assert.deepEqual(byRole.mid, [{ game: 1, champion: 'D' }]);
+  assert.deepEqual(byRole.bot, []);
+  assert.deepEqual(byRole.support, [{ game: 1, champion: 'A' }], 'a flex champion counts for every role it is in');
+  assert.deepEqual(result.missed, [{ game: 1, champion: 'Z' }]);
+  assert.equal(result.landed, 3, 'A, D and C landed on the pool; the flex ban on A counts once');
+});

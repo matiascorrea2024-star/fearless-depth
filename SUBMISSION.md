@@ -23,6 +23,8 @@ that.
   the comfort picks that preserve ours.
 - Tabulates the series trajectory: both teams' depth at the start and after each
   finished game, naming the bottleneck roles once a side is one ban from breaking.
+- Groups each side's bans this series by the comfort-pool role they hit, so staff
+  see which role the opponent keeps targeting and how many of their own bans landed.
 - Runs in the browser with no account, server or data feed.
 
 ## How it would support Cloud9 preparation

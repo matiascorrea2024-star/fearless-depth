@@ -1,7 +1,7 @@
 import { ROLES } from './engine.js';
 import { CHAMPIONS } from './champions.js';
 import {
-  DRAFT_ORDER, depthTrajectory, fitsRoles, nextStep, picksThrough, teamDepth, teamPicks, unavailableChampions,
+  DRAFT_ORDER, banTargets, depthTrajectory, fitsRoles, nextStep, picksThrough, teamDepth, teamPicks, unavailableChampions,
 } from './series.js';
 
 const KEY = 'fearless-depth-series-v2';
@@ -202,6 +202,38 @@ function renderTrajectory() {
   }));
 }
 
+function banSummary(who, target, result) {
+  const cast = result.landed + result.missed.length;
+  if (!cast) return `${who} have not banned yet this series.`;
+  const top = Math.max(...result.roles.map(({ bans }) => bans.length));
+  const focus = result.roles.filter(({ bans }) => bans.length === top).map(({ role }) => title(role));
+  const lead = `${who} landed ${result.landed} of ${cast} bans on ${target} comfort pools`;
+  return top ? `${lead}; most on ${focus.join(' and ')} (${top}).` : `${lead}.`;
+}
+
+function renderBanTargets() {
+  const onUs = banTargets(state.series, state.roster, 'them');
+  const onThem = banTargets(state.series, state.opponent, 'us');
+  $('ban-summary').replaceChildren(
+    el('li', banSummary('The opponent', 'our', onUs)),
+    el('li', banSummary('We', 'their', onThem)));
+  const cell = (bans, most) => {
+    const td = el('td');
+    td.append(el('span', String(bans.length), { className: 'trajectory-count' }));
+    if (bans.length) td.append(el('span', ` · ${bans.map((b) => `G${b.game} ${b.champion}`).join(', ')}`,
+      { className: 'trajectory-roles' }));
+    if (bans.length && bans.length === most) td.className = 'ban-focus';
+    return td;
+  };
+  const most = (result) => Math.max(...result.roles.map(({ bans }) => bans.length));
+  $('ban-targets-body').replaceChildren(...ROLES.map((role, index) => {
+    const row = el('tr');
+    row.append(el('th', title(role), { scope: 'row' }),
+      cell(onUs.roles[index].bans, most(onUs)), cell(onThem.roles[index].bans, most(onThem)));
+    return row;
+  }));
+}
+
 function renderSuggestions(step, game, gone, ourPicks, theirPicks, ourDepth, theirDepth) {
   const list = $('suggestions');
   list.replaceChildren();
@@ -324,6 +356,7 @@ function render() {
     ? burned.map((champion) => el('li', champion, { className: 'burned-chip' }))
     : [el('li', 'No champions burned yet.')]));
   renderTrajectory();
+  renderBanTargets();
 
   renderSuggestions(step, game, gone, ourPicks, theirPicks, ourCurrentDepth, theirCurrentDepth);
   renderPools('roster', 'our-pools', gone);

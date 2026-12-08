@@ -6,7 +6,9 @@ tournament draft in order. The board tracks the 20 bans and picks, shows champio
 burned by earlier-game picks, and updates both teams’ remaining draft depth. A
 series trajectory table shows each team’s depth at the start of the series and
 after every finished game, with the bottleneck roles once a team is one ban from
-breaking.
+breaking. A ban targeting table groups every ban cast so far by the comfort-pool
+role it hit, for both sides, so staff can see which role the opponent keeps
+attacking.
 
 When it is your turn to ban, the organizer lists opponent losses that lower their
 depth most. When it is your turn to pick, it lists available comfort picks that
