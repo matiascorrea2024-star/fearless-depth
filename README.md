@@ -3,7 +3,10 @@
 A Fearless Draft organizer for coaching staff preparing a series. Enter both teams’
 comfort pools, choose which side your team is on in each game, and record the
 tournament draft in order. The board tracks the 20 bans and picks, shows champions
-burned by earlier-game picks, and updates both teams’ remaining draft depth.
+burned by earlier-game picks, and updates both teams’ remaining draft depth. A
+series trajectory table shows each team’s depth at the start of the series and
+after every finished game, with the bottleneck roles once a team is one ban from
+breaking.
 
 When it is your turn to ban, the organizer lists opponent losses that lower their
 depth most. When it is your turn to pick, it lists available comfort picks that

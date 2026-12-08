@@ -21,6 +21,8 @@ that.
   without a comfort champion, and which roles break.
 - On our ban, lists the losses that cut the opponent's depth most; on our pick,
   the comfort picks that preserve ours.
+- Tabulates the series trajectory: both teams' depth at the start and after each
+  finished game, naming the bottleneck roles once a side is one ban from breaking.
 - Runs in the browser with no account, server or data feed.
 
 ## How it would support Cloud9 preparation

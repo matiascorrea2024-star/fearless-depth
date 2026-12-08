@@ -84,3 +84,19 @@ export function teamDepth(roster, unavailable = new Set(), ownPicks = []) {
   }
   return best ?? { count: 0, roles: [], champions: [], assigned: {} };
 }
+
+// Every pick made in games 0..gameIndex: what Fearless removes from the next game.
+export function picksThrough(series, gameIndex) {
+  return new Set(series.games.slice(0, gameIndex + 1)
+    .flatMap((game) => [...teamPicks(game, 'us'), ...teamPicks(game, 'them')]));
+}
+
+// Depth at the start of the series and after each completed game.
+export function depthTrajectory(series, roster) {
+  const points = [{ label: 'Series start', depth: teamDepth(roster) }];
+  series.games.forEach((game, index) => {
+    if (nextStep(game)) return;
+    points.push({ label: `After game ${index + 1}`, depth: teamDepth(roster, picksThrough(series, index)) });
+  });
+  return points;
+}

@@ -1,6 +1,8 @@
 import { ROLES } from './engine.js';
 import { CHAMPIONS } from './champions.js';
-import { DRAFT_ORDER, nextStep, fitsRoles, teamDepth, teamPicks, unavailableChampions } from './series.js';
+import {
+  DRAFT_ORDER, depthTrajectory, fitsRoles, nextStep, picksThrough, teamDepth, teamPicks, unavailableChampions,
+} from './series.js';
 
 const KEY = 'fearless-depth-series-v2';
 const sample = () => ({
@@ -179,9 +181,25 @@ function rosterChampions(roster) {
   return [...new Set(ROLES.flatMap((role) => roster[role]))];
 }
 
-function picksBurnedThrough(series, gameIndex) {
-  return new Set(series.games.slice(0, gameIndex + 1)
-    .flatMap((past) => [...teamPicks(past, 'us'), ...teamPicks(past, 'them')]));
+function renderTrajectory() {
+  const ours = depthTrajectory(state.series, state.roster);
+  const theirs = depthTrajectory(state.series, state.opponent);
+  const cell = (point, previous) => {
+    const td = el('td');
+    td.append(el('span', String(point.depth.count), { className: 'trajectory-count' }));
+    if (previous && point.depth.count !== previous.depth.count) {
+      const change = point.depth.count - previous.depth.count;
+      td.append(el('span', ` (${change > 0 ? '+' : '−'}${Math.abs(change)})`, { className: 'trajectory-change' }));
+    }
+    if (point.depth.count <= 1 && point.depth.roles.length)
+      td.append(el('span', ` · ${point.depth.roles.map(title).join(' + ')}`, { className: 'trajectory-roles' }));
+    return td;
+  };
+  $('trajectory-body').replaceChildren(...ours.map((point, index) => {
+    const row = el('tr');
+    row.append(el('th', point.label, { scope: 'row' }), cell(point, ours[index - 1]), cell(theirs[index], theirs[index - 1]));
+    return row;
+  }));
 }
 
 function renderSuggestions(step, game, gone, ourPicks, theirPicks, ourDepth, theirDepth) {
@@ -269,7 +287,7 @@ function render() {
   const ourCurrentDepth = teamDepth(state.roster, gone, ourPicks);
   const theirCurrentDepth = teamDepth(state.opponent, gone, theirPicks);
   const finished = !step;
-  const nextGameGone = finished ? picksBurnedThrough(state.series, state.gameIndex) : gone;
+  const nextGameGone = finished ? picksThrough(state.series, state.gameIndex) : gone;
   const ourDepth = finished ? teamDepth(state.roster, nextGameGone) : ourCurrentDepth;
   const theirDepth = finished ? teamDepth(state.opponent, nextGameGone) : theirCurrentDepth;
 
@@ -301,11 +319,11 @@ function render() {
   $('depth-readouts').replaceChildren(
     depthCard('Our team', ourDepth), depthCard('Opponent', theirDepth));
 
-  const burned = [...new Set(state.series.games.slice(0, state.gameIndex)
-    .flatMap((past) => [...teamPicks(past, 'us'), ...teamPicks(past, 'them')]))];
+  const burned = [...picksThrough(state.series, state.gameIndex - 1)];
   $('burned-picks').replaceChildren(...(burned.length
     ? burned.map((champion) => el('li', champion, { className: 'burned-chip' }))
     : [el('li', 'No champions burned yet.')]));
+  renderTrajectory();
 
   renderSuggestions(step, game, gone, ourPicks, theirPicks, ourCurrentDepth, theirCurrentDepth);
   renderPools('roster', 'our-pools', gone);

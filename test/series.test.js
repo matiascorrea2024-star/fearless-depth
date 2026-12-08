@@ -137,3 +137,39 @@ test('a pick whose only role is taken does not fit', async () => {
   assert.equal(fitsRoles(roster, ['Ornn', 'Vi']), true);
   assert.equal(fitsRoles(roster, ['Ornn', 'Gnar']), false);
 });
+
+test('picksThrough collects both teams\' picks up to a game, never bans', async () => {
+  const { picksThrough } = await import('../src/series.js');
+  const game1 = { blue: 'us', actions: Array.from({ length: 20 }, (_, i) => `G1-${i}`) };
+  const game2 = { blue: 'them', actions: Array.from({ length: 20 }, (_, i) => `G2-${i}`) };
+  const series = { games: [game1, game2] };
+  const pickIndexes = DRAFT_ORDER.flatMap((step, i) => (step.type === 'pick' ? [i] : []));
+  assert.deepEqual([...picksThrough(series, -1)], []);
+  assert.deepEqual(new Set(picksThrough(series, 0)), new Set(pickIndexes.map((i) => `G1-${i}`)));
+  assert.equal(picksThrough(series, 1).size, 20);
+  assert.equal(picksThrough(series, 1).has('G1-0'), false, 'bans reset each game');
+});
+
+test('depthTrajectory adds a point per finished game and depth falls as picks burn', async () => {
+  const { depthTrajectory } = await import('../src/series.js');
+  const roster = { top: ['A', 'B', 'C'], jungle: ['D', 'E'], mid: ['F', 'G'], bot: ['H', 'I'], support: ['J', 'K'] };
+  // Game 1: we are blue and play A, D, F, H, J; the opponent's picks are off our pools.
+  const actions = Array(20).fill(null);
+  const ours = ['A', 'D', 'F', 'H', 'J'];
+  const theirs = ['X1', 'X2', 'X3', 'X4', 'X5'];
+  DRAFT_ORDER.forEach((step, i) => {
+    if (step.type === 'ban') actions[i] = `ban${i}`;
+    else actions[i] = (step.side === 'blue' ? ours : theirs).shift();
+  });
+  const finished = { blue: 'us', actions };
+  const inProgress = { blue: 'them', actions: ['ban-a'] };
+
+  const start = depthTrajectory({ games: [{ blue: 'us', actions: [] }] }, roster);
+  assert.deepEqual(start.map((p) => p.label), ['Series start']);
+  assert.equal(start[0].depth.count, 2);
+
+  const points = depthTrajectory({ games: [finished, inProgress] }, roster);
+  assert.deepEqual(points.map((p) => p.label), ['Series start', 'After game 1']);
+  assert.equal(points[1].depth.count, 1, 'each two-deep role is down to one champion');
+  assert.ok(points[1].depth.count < points[0].depth.count);
+});

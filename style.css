@@ -70,6 +70,16 @@ input, select { min-width: 0; padding: .42rem .55rem; border: 1px solid #aebbb8;
 .depth-card .depth-count { font-size: 1.1rem; font-weight: 700; }
 .burned-section { border-top: 1px solid var(--line); padding-top: 1rem; }
 .burned-list, .suggestions-list { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.trajectory-section { border-top: 1px solid var(--line); padding-top: 1rem; }
+.table-wrap { overflow-x: auto; margin-top: .5rem; }
+.trajectory-table { width: 100%; max-width: 40rem; border-collapse: collapse; font-size: .88rem; }
+.trajectory-table th, .trajectory-table td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); text-align: left; }
+.trajectory-table thead th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+.trajectory-table thead th:nth-child(2) { border-bottom: 2px solid var(--blue); }
+.trajectory-table thead th:nth-child(3) { border-bottom: 2px solid var(--red); }
+.trajectory-table tbody th { font-weight: 500; white-space: nowrap; }
+.trajectory-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+.trajectory-change, .trajectory-roles { color: var(--muted); }
 .burned-chip { padding: .25rem .55rem; border: 1px solid var(--line); background: var(--mint); font-size: .84rem; }
 .rosters-section { border-top: 1px solid var(--line); padding-top: 1rem; }
 .roster-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: .75rem; }
