@@ -188,7 +188,7 @@ function renderSuggestions(step, game, gone, ourPicks, theirPicks, ourDepth, the
   const list = $('suggestions');
   list.replaceChildren();
   if (!step || teamOnSide(game, step.side) !== 'us') {
-    $('suggestion-title').textContent = 'Coach options';
+    $('suggestion-title').textContent = step ? 'Opponent to act' : 'Draft complete';
     $('suggestion-copy').textContent = step ? 'The opponent acts now; review both depth readouts.' :
       'This draft is complete. Review remaining depth for the next game.';
     list.append(el('li', 'No suggestion to record on this step.'));
