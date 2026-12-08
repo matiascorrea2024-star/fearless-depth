@@ -4,6 +4,7 @@
 
 - Live: https://matiascorrea2024-star.github.io/fearless-depth/
 - Code: https://github.com/matiascorrea2024-star/fearless-depth
+- Demo video: https://youtu.be/0QM03MIAaYY
 
 ## The problem
 

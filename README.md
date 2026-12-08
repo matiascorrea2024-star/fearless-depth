@@ -1,5 +1,7 @@
 # Fearless Depth
 
+Live: https://matiascorrea2024-star.github.io/fearless-depth/ · Demo video: https://youtu.be/0QM03MIAaYY
+
 A Fearless Draft organizer for coaching staff preparing a series. Enter both teams’
 comfort pools, choose which side your team is on in each game, and record the
 tournament draft in order. The board tracks the 20 bans and picks, shows champions
