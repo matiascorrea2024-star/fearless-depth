@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROLES, breakPoint, compositions, planOptions } from '../src/engine.js';
+import { ROLES, banThreats, breakPoint, compositions, planOptions, practiceTargets } from '../src/engine.js';
 
 const hasComp = (roster, burned) => !compositions(roster, burned).next().done;
 
@@ -37,6 +37,34 @@ test('flex picks shared by two roles are only counted once', () => {
   const r = breakPoint(roster);
   assert.equal(r.count, 1);
   assert.deepEqual(r.roles, ['top', 'jungle']);
+});
+
+test('ban threats include flex picks that lower the breakpoint, sorted by count and name', () => {
+  const roster = { top: ['X', 'Y'], jungle: ['X', 'Y'], mid: ['M1', 'M2', 'M3'],
+    bot: ['B1', 'B2', 'B3'], support: ['S1', 'S2', 'S3'] };
+  assert.deepEqual(banThreats(roster, new Set(['M1'])), [
+    { champion: 'X', count: 0, roles: ['top', 'jungle'] },
+    { champion: 'Y', count: 0, roles: ['top', 'jungle'] },
+  ]);
+});
+
+test('ban threats are empty when no single ban lowers the breakpoint', () => {
+  const roster = Object.fromEntries(ROLES.map((role) => [role, []]));
+  assert.deepEqual(banThreats(roster), []);
+});
+
+test('practice targets count a new pick in one flex role only', () => {
+  const roster = { top: ['X', 'Y'], jungle: ['X', 'Y'], mid: ['M1', 'M2', 'M3'],
+    bot: ['B1', 'B2', 'B3'], support: ['S1', 'S2', 'S3'] };
+  assert.deepEqual(practiceTargets(roster), [
+    { role: 'top', count: 2 },
+    { role: 'jungle', count: 2 },
+  ]);
+});
+
+test('practice targets are empty when a new pick cannot add a game', () => {
+  const roster = Object.fromEntries(ROLES.map((role) => [role, []]));
+  assert.deepEqual(practiceTargets(roster), []);
 });
 
 test('plan options are legal, distinct and ordered by remaining depth', () => {

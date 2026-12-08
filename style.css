@@ -5,6 +5,10 @@ h3 { font-size: .85rem; margin: .5rem 0; }
 .hint, footer { opacity: .75; font-size: .85rem; }
 input, button { font: inherit; padding: .35rem .6rem; }
 .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.weak-points { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.weak-points > * { min-width: 0; }
+.weak-points ul { padding-left: 1.25rem; }
+.weak-points li { overflow-wrap: anywhere; }
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; margin: .25rem 0; }
 .chips button { border: 1px solid var(--line); border-radius: 1rem; background: none; color: inherit; cursor: pointer; }
 .chips .gone { text-decoration: line-through; opacity: .45; }
@@ -13,4 +17,4 @@ input, button { font: inherit; padding: .35rem .6rem; }
 .weak { outline: 2px solid #c2410c; outline-offset: 2px; }
 #verdict { font-size: 1.25rem; }
 #options li { border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; }
-@media (max-width: 36rem) { .role, .lists { grid-template-columns: 1fr; } }
+@media (max-width: 36rem) { .role, .lists, .weak-points { grid-template-columns: 1fr; } }

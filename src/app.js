@@ -1,4 +1,4 @@
-import { ROLES, breakPoint, planOptions } from './engine.js';
+import { ROLES, banThreats, breakPoint, planOptions, practiceTargets } from './engine.js';
 import { CHAMPIONS } from './champions.js';
 
 const KEY = 'fearless-depth-v1';
@@ -90,6 +90,23 @@ function renderOptions(gone) {
   if (!options.length) $('options').append(el('p', 'Add champions to the highlighted roles.'));
 }
 
+function renderWeakPoints(gone) {
+  const bans = (n) => (n === 0 ? 'the comfort draft is broken' : `${n} well-aimed ban${n === 1 ? '' : 's'} would break it`);
+  const threats = banThreats(state.roster, gone);
+  const lines = threats.slice(0, 5).map(({ champion, count, roles }) => el('li',
+    `Lose ${champion} and ${bans(count)} (${roles.map(title).join(' + ')}).`));
+  if (threats.length > 5) lines.push(el('li', `…and ${threats.length - 5} more champions like these.`));
+  if (!lines.length) lines.push(el('li', 'No single loss makes the draft more fragile.'));
+  $('ban-threats').replaceChildren(...lines);
+
+  const targets = practiceTargets(state.roster, gone);
+  $('practice-targets').replaceChildren(...(targets.length
+    ? targets.map(({ role, count }) => el('li',
+      `One new comfort pick for ${title(role)}: breaking the draft would then take ${count} well-aimed ban${count === 1 ? '' : 's'}.`))
+    : [el('li', 'No single new champion makes the draft harder to break.')]
+  ));
+}
+
 function render() {
   const gone = new Set([...state.burned, ...state.bans]);
   const now = breakPoint(state.roster, gone);
@@ -115,6 +132,7 @@ function render() {
     return row;
   }));
 
+  renderWeakPoints(gone);
   renderOptions(gone);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
 }

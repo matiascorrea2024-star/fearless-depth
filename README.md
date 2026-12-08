@@ -2,10 +2,11 @@
 
 A series pool planner for Fearless Draft, for teams that have no match data feed:
 amateur, collegiate and Clash rosters. Type in what each player is comfortable on
-and it answers two questions:
+and it answers three questions:
 
 - **How many well-aimed bans break our comfort draft, and where?**
 - **Which five can we spend now and still have the most left next game?**
+- **Which single losses make the draft more fragile, and which role should practise a new pick?**
 
 It gives a guaranteed worst case, not a prediction, and shows several options so
 the coach makes the call.
