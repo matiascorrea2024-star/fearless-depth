@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 18%, transparent); }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem; }
+h1 { margin: 0; } h2 { font-size: 1.15rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+h3 { font-size: .85rem; margin: .5rem 0; }
+.hint, footer { opacity: .75; font-size: .85rem; }
+input, button { font: inherit; padding: .35rem .6rem; }
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; margin: .25rem 0; }
+.chips button { border: 1px solid var(--line); border-radius: 1rem; background: none; color: inherit; cursor: pointer; }
+.chips .gone { text-decoration: line-through; opacity: .45; }
+.role { display: grid; grid-template-columns: 7rem 1fr 12rem; gap: .75rem; align-items: center; padding: .4rem 0; }
+.role input { min-width: 0; }
+.weak { outline: 2px solid #c2410c; outline-offset: 2px; }
+#verdict { font-size: 1.25rem; }
+#options li { border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; }
+@media (max-width: 36rem) { .role, .lists { grid-template-columns: 1fr; } }
