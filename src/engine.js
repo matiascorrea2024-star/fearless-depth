@@ -21,10 +21,16 @@ const SUBSETS = Array.from({ length: 31 }, (_, i) =>
  * @returns {{count:number, roles:string[], champions:string[]}}
  *   count of bans, the bottleneck roles, and one set of bans that does it.
  */
-export function breakPoint(roster, burned = new Set()) {
+export function breakPoint(roster, burned = new Set(), roles = ROLES) {
+  const indexes = roles.map((role) => ROLES.indexOf(role)).filter((index) => index >= 0);
+  const subsets = indexes.length
+    ? Array.from({ length: (1 << indexes.length) - 1 }, (_, i) =>
+      indexes.filter((_, bit) => ((i + 1) >> bit) & 1))
+    : [];
   const pools = available(roster, burned);
+  if (!subsets.length) return { count: 0, roles: [], champions: [] };
   let best = null;
-  for (const subset of SUBSETS) {
+  for (const subset of subsets) {
     const reach = new Set(subset.flatMap((r) => pools[r]));
     const count = Math.max(0, reach.size - subset.length + 1);
     if (!best || count < best.count ||

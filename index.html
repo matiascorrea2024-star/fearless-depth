@@ -3,49 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fearless Depth: series pool planner</title>
+<title>Fearless Depth — draft room</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <h1>Fearless Depth</h1>
-  <p>How many bans until your roster runs out of comfort picks, and which five to spend now.</p>
+  <p>A Fearless Draft organizer for coaches preparing a series.</p>
 </header>
 <main>
-  <section aria-labelledby="h-series">
-    <h2 id="h-series">Series</h2>
-    <p class="hint">Fearless rules: a champion picked by either team is gone for the rest of the series.</p>
-    <form id="burn"><label>Unavailable champion
-      <input name="champion" list="champions" autocomplete="off" required></label>
-      <button name="kind" value="burned">Picked in an earlier game</button>
-      <button name="kind" value="bans">Banned this game</button>
-    </form>
-    <div class="lists"><div><h3>Picked</h3><ul id="burned" class="chips"></ul></div>
-      <div><h3>Banned this game</h3><ul id="bans" class="chips"></ul></div></div>
-  </section>
-  <section aria-labelledby="h-depth">
-    <h2 id="h-depth">Depth right now</h2>
-    <p id="verdict" role="status"></p>
-  </section>
-  <section aria-labelledby="h-weak-points">
-    <h2 id="h-weak-points">Weak points</h2>
-    <div class="weak-points">
-      <div><h3>Ban threats</h3><ul id="ban-threats"></ul></div>
-      <div><h3>Practice targets</h3><ul id="practice-targets"></ul></div>
+  <section aria-labelledby="h-series" class="series-section">
+    <div class="section-heading">
+      <div><h2 id="h-series">Series desk</h2>
+        <p class="hint">Picked champions stay unavailable for the rest of the series. Bans reset each game.</p></div>
+      <button id="new-series" type="button" class="quiet-button">New series</button>
+    </div>
+    <nav id="series-bar" class="series-bar" aria-label="Games in this series"></nav>
+    <div class="draft-controls">
+      <label id="side-control">Our side in this game
+        <select id="blue-side" aria-label="Which side are we on">
+          <option value="us">Blue</option><option value="them">Red</option>
+        </select>
+      </label>
+      <p id="draft-status" role="status"></p>
+    </div>
+    <div id="draft-board" class="draft-board" aria-label="Fearless draft board"></div>
+    <div class="draft-lower">
+      <div class="action-panel">
+        <h3 id="action-label">Record the ban</h3>
+        <form id="record-form" class="record-form">
+          <label for="champion-input">Champion</label>
+          <div class="record-input-row">
+            <input id="champion-input" name="champion" list="champions" autocomplete="off"
+              placeholder="Type a champion name" required>
+            <button type="submit">Record action</button>
+          </div>
+        </form>
+        <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+        <div class="action-buttons">
+          <button id="undo-action" type="button" class="quiet-button">Undo last action</button>
+          <button id="next-game" type="button" hidden>Next game</button>
+        </div>
+      </div>
+      <section aria-labelledby="h-depth" class="depth-section">
+        <h2 id="h-depth">Depth check</h2>
+        <p id="depth-caption" class="hint"></p>
+        <div id="depth-readouts" class="depth-readouts"></div>
+      </section>
     </div>
   </section>
-  <section aria-labelledby="h-pools">
-    <h2 id="h-pools">Comfort pools</h2>
-    <div id="pools"></div>
+  <section aria-labelledby="h-suggestions" class="suggestions-section">
+    <h2 id="h-suggestions">Coach options</h2>
+    <h3 id="suggestion-title"></h3>
+    <p id="suggestion-copy" class="hint"></p>
+    <ol id="suggestions" class="suggestions-list"></ol>
   </section>
-  <section aria-labelledby="h-options">
-    <h2 id="h-options">Options for this game</h2>
-    <p class="hint">Ordered by the depth each one leaves for the next game. You decide.</p>
-    <ol id="options"></ol>
+  <section aria-labelledby="h-burned" class="burned-section">
+    <h2 id="h-burned">Burned by Fearless</h2>
+    <p class="hint">Picks from earlier games are unavailable to both teams.</p>
+    <ul id="burned-picks" class="burned-list"></ul>
   </section>
-  <p><button id="reset-series" type="button">New series</button>
-     <button id="reset-all" type="button">Restore sample roster</button></p>
+  <section aria-labelledby="h-rosters" class="rosters-section">
+    <div class="section-heading">
+      <div><h2 id="h-rosters">Comfort pools</h2>
+        <p class="hint">Edit either roster to match the champions each player is comfortable on.</p></div>
+    </div>
+    <div class="roster-columns">
+      <section aria-labelledby="h-our-roster" class="roster-panel">
+        <h3 id="h-our-roster">Our team</h3>
+        <div id="our-pools"></div>
+      </section>
+      <section aria-labelledby="h-opponent-roster" class="roster-panel">
+        <h3 id="h-opponent-roster">Opponent <span class="example-label">Example roster — replace this data</span></h3>
+        <div id="opponent-pools"></div>
+      </section>
+    </div>
+  </section>
 </main>
 <footer>
   Fearless Depth isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games

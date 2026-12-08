@@ -39,6 +39,20 @@ test('flex picks shared by two roles are only counted once', () => {
   assert.deepEqual(r.roles, ['top', 'jungle']);
 });
 
+test('breakPoint can measure only the open roles', () => {
+  const roster = { top: ['T1'], jungle: ['J1', 'J2'], mid: [], bot: [], support: [] };
+  assert.deepEqual(breakPoint(roster, new Set(), ['top', 'jungle']), {
+    count: 1,
+    roles: ['top'],
+    champions: ['T1'],
+  });
+  assert.deepEqual(breakPoint(roster, new Set(), []), {
+    count: 0,
+    roles: [],
+    champions: [],
+  });
+});
+
 test('ban threats include flex picks that lower the breakpoint, sorted by count and name', () => {
   const roster = { top: ['X', 'Y'], jungle: ['X', 'Y'], mid: ['M1', 'M2', 'M3'],
     bot: ['B1', 'B2', 'B3'], support: ['S1', 'S2', 'S3'] };

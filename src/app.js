@@ -1,7 +1,8 @@
-import { ROLES, banThreats, breakPoint, planOptions, practiceTargets } from './engine.js';
+import { ROLES } from './engine.js';
 import { CHAMPIONS } from './champions.js';
+import { DRAFT_ORDER, nextStep, fitsRoles, teamDepth, teamPicks, unavailableChampions } from './series.js';
 
-const KEY = 'fearless-depth-v1';
+const KEY = 'fearless-depth-series-v2';
 const sample = () => ({
   roster: {
     top: ['Ornn', 'Gnar', 'Aatrox', 'Jax', 'Rumble'],
@@ -10,14 +11,32 @@ const sample = () => ({
     bot: ['Jinx', 'Kai\'Sa', 'Ezreal', 'Varus'],
     support: ['Nautilus', 'Rakan', 'Alistar', 'Braum'],
   },
-  burned: [],
-  bans: [],
+  opponent: {
+    top: ['Gnar', 'Camille', 'Ornn', 'Renekton'],
+    jungle: ['Vi', 'Xin Zhao', 'Wukong', 'Sejuani'],
+    mid: ['Orianna', 'Azir', 'Ahri', 'Syndra'],
+    bot: ['Kai\'Sa', 'Jinx', 'Xayah', 'Varus'],
+    support: ['Rakan', 'Nautilus', 'Lulu', 'Braum'],
+  },
+  series: { games: [{ blue: 'us', actions: [] }] },
+  gameIndex: 0,
 });
+
+const validRoster = (roster) => roster && ROLES.every((role) => Array.isArray(roster[role]) &&
+  roster[role].every((champion) => typeof champion === 'string'));
+
+function validState(value) {
+  return validRoster(value?.roster) && validRoster(value?.opponent) &&
+    Array.isArray(value.series?.games) && value.series.games.length > 0 && value.series.games.length <= 5 &&
+    value.series.games.every((game) => ['us', 'them'].includes(game.blue) && Array.isArray(game.actions) &&
+      game.actions.length <= DRAFT_ORDER.length && game.actions.every((champion) => typeof champion === 'string')) &&
+    Number.isInteger(value.gameIndex) && value.gameIndex >= 0 && value.gameIndex < value.series.games.length;
+}
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved?.roster && Array.isArray(saved.burned) && Array.isArray(saved.bans)) return saved;
+    if (validState(saved)) return saved;
   } catch { /* corrupt or unavailable storage: start from the sample */ }
   return sample();
 }
@@ -35,6 +54,14 @@ function el(tag, text, props = {}) {
 const findChampion = (text) =>
   CHAMPIONS.find((c) => c.toLowerCase() === text.trim().toLowerCase());
 
+const currentGame = () => state.series.games[state.gameIndex];
+const isLatestGame = () => state.gameIndex === state.series.games.length - 1;
+const teamOnSide = (game, side) => side === 'blue' ? game.blue : game.blue === 'us' ? 'them' : 'us';
+
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+}
+
 function chip(name, label, onRemove, gone = false) {
   const li = el('li');
   const button = el('button', `${name} ×`, { type: 'button', className: gone ? 'gone' : '' });
@@ -46,19 +73,20 @@ function chip(name, label, onRemove, gone = false) {
 
 const without = (list, item) => list.filter((x) => x !== item);
 
-function addForm(role) {
+function addForm(rosterKey, role) {
   const form = el('form');
-  const input = el('input', undefined, { name: 'champion', placeholder: 'Add champion', required: true });
+  form.className = 'pool-add-form';
+  const input = el('input', undefined, { name: 'champion', placeholder: 'Champion name', required: true });
   input.setAttribute('list', 'champions');
-  input.setAttribute('aria-label', `Add champion to ${role}`);
-  form.append(input);
+  input.setAttribute('aria-label', `Add ${role} comfort pick`);
+  form.append(input, el('button', 'Add', { type: 'submit' }));
   form.onsubmit = (event) => {
     event.preventDefault();
     const champ = findChampion(input.value);
     if (!champ) return reject(input);
-    if (!state.roster[role].includes(champ)) state.roster[role].push(champ);
+    if (!state[rosterKey][role].includes(champ)) state[rosterKey][role].push(champ);
     render();
-    document.querySelector(`[aria-label="Add champion to ${role}"]`).focus();
+    document.querySelector(`[aria-label="Add ${role} comfort pick"]`).focus();
   };
   return form;
 }
@@ -69,86 +97,228 @@ function reject(input, message = 'Pick a champion from the list') {
   input.oninput = () => input.setCustomValidity('');
 }
 
-function renderOptions(gone) {
-  const options = planOptions(state.roster, gone);
-  $('options').replaceChildren(...options.map((o) => {
-    const li = el('li');
-    li.append(el('div', ROLES.map((r) => `${title(r)}: ${o.comp[r]}`).join(' · ')));
-    li.append(el('div', o.next.count === 0
-      ? 'Next game: no full comfort composition left.'
-      : `Next game: breaks after ${o.next.count} ban(s) on ${o.next.roles.join(' + ')}.`,
-    { className: 'hint' }));
-    const use = el('button', 'We played this', { type: 'button' });
-    use.onclick = () => {
-      state.burned = [...new Set([...state.burned, ...Object.values(o.comp)])];
-      state.bans = [];
-      render();
-    };
-    li.append(use);
-    return li;
+function renderPools(rosterKey, containerId, gone) {
+  const roster = state[rosterKey];
+  $(containerId).replaceChildren(...ROLES.map((role) => {
+    const row = el('div', undefined, { className: 'role-row' });
+    const list = el('ul', undefined, { className: 'chips' });
+    list.append(...roster[role].map((champion) => chip(champion, `Remove ${champion} from ${title(role)}`,
+      () => { roster[role] = without(roster[role], champion); }, gone.has(champion))));
+    row.append(el('strong', title(role), { className: 'role-name' }), list, addForm(rosterKey, role));
+    return row;
   }));
-  if (!options.length) $('options').append(el('p', 'Add champions to the highlighted roles.'));
 }
 
-function renderWeakPoints(gone) {
-  const bans = (n) => (n === 0 ? 'the comfort draft is broken' : `${n} well-aimed ban${n === 1 ? '' : 's'} would break it`);
-  const threats = banThreats(state.roster, gone);
-  const lines = threats.slice(0, 5).map(({ champion, count, roles }) => el('li',
-    `Lose ${champion} and ${bans(count)} (${roles.map(title).join(' + ')}).`));
-  if (threats.length > 5) lines.push(el('li', `…and ${threats.length - 5} more champions like these.`));
-  if (!lines.length) lines.push(el('li', 'No single loss makes the draft more fragile.'));
-  $('ban-threats').replaceChildren(...lines);
+function renderSeriesBar() {
+  const buttons = Array.from({ length: 5 }, (_, index) => {
+    const button = el('button', `Game ${index + 1}`, { type: 'button', className: 'game-tab' });
+    button.disabled = index >= state.series.games.length;
+    button.setAttribute('aria-pressed', String(index === state.gameIndex));
+    if (index === state.gameIndex) button.classList.add('selected');
+    button.onclick = () => { state.gameIndex = index; render(); };
+    return button;
+  });
+  $('series-bar').replaceChildren(...buttons);
 
-  const targets = practiceTargets(state.roster, gone);
-  $('practice-targets').replaceChildren(...(targets.length
-    ? targets.map(({ role, count }) => el('li',
-      `One new comfort pick for ${title(role)}: breaking the draft would then take ${count} well-aimed ban${count === 1 ? '' : 's'}.`))
-    : [el('li', 'No single new champion makes the draft harder to break.')]
-  ));
+  const select = $('blue-side');
+  select.value = currentGame().blue;
+  $('side-control').onchange = () => {
+    currentGame().blue = select.value;
+    render();
+  };
+}
+
+function renderBoard(game, step) {
+  const countByType = { blue: { ban: 0, pick: 0 }, red: { ban: 0, pick: 0 } };
+  for (const entry of DRAFT_ORDER) countByType[entry.side][entry.type]++;
+
+  $('draft-board').replaceChildren(...['blue', 'red'].map((side) => {
+    const section = el('section', undefined, { className: `draft-column ${side}` });
+    const label = teamOnSide(game, side) === 'us' ? 'Our team' : 'Opponent';
+    section.append(el('h3', `${title(side)} side · ${label}`));
+    const list = el('ol', undefined, { className: 'draft-steps' });
+    list.append(...DRAFT_ORDER.flatMap((entry, index) => {
+      if (entry.side !== side) return [];
+      const stepNumber = countByType[side][entry.type] -
+        DRAFT_ORDER.slice(index + 1).filter((later) => later.side === side && later.type === entry.type).length;
+      const row = el('li', undefined, { className: 'draft-step' });
+      const actionNumber = String(index + 1).padStart(2, '0');
+      row.append(el('span', actionNumber, { className: 'step-order' }),
+        el('span', `${title(entry.type)} ${stepNumber}`, { className: 'step-kind' }),
+        el('span', game.actions[index] ?? '—', { className: 'step-champion' }));
+      if (index === game.actions.length && step) {
+        row.classList.add('current-step');
+        row.setAttribute('aria-current', 'step');
+      } else if (index < game.actions.length) row.classList.add('recorded-step');
+      return [row];
+    }));
+    section.append(list);
+    return section;
+  }));
+}
+
+function depthCard(label, result) {
+  const card = el('article', undefined, { className: 'depth-card' });
+  card.append(el('h3', label));
+  if (result.complete) {
+    card.append(el('p', 'All five roles are filled for this draft.', { className: 'depth-count' }));
+  } else {
+    const amount = result.count === 0 ? '0 well-aimed bans' :
+      `${result.count} well-aimed ban${result.count === 1 ? '' : 's'}`;
+    card.append(el('p', amount, { className: 'depth-count' }));
+    card.append(el('p', result.count === 0
+      ? 'The remaining comfort draft is already broken.'
+      : `Worst case: the remaining draft breaks on ${result.roles.map(title).join(' + ')}.`));
+    if (result.champions.length)
+      card.append(el('p', `Example bans: ${result.champions.join(', ')}.`, { className: 'hint' }));
+  }
+  return card;
+}
+
+function rosterChampions(roster) {
+  return [...new Set(ROLES.flatMap((role) => roster[role]))];
+}
+
+function picksBurnedThrough(series, gameIndex) {
+  return new Set(series.games.slice(0, gameIndex + 1)
+    .flatMap((past) => [...teamPicks(past, 'us'), ...teamPicks(past, 'them')]));
+}
+
+function renderSuggestions(step, game, gone, ourPicks, theirPicks, ourDepth, theirDepth) {
+  const list = $('suggestions');
+  list.replaceChildren();
+  if (!step || teamOnSide(game, step.side) !== 'us') {
+    $('suggestion-title').textContent = 'Coach options';
+    $('suggestion-copy').textContent = step ? 'The opponent acts now; review both depth readouts.' :
+      'This draft is complete. Review remaining depth for the next game.';
+    list.append(el('li', 'No suggestion to record on this step.'));
+    return;
+  }
+
+  const banning = step.type === 'ban';
+  const roster = banning ? state.opponent : state.roster;
+  const picks = banning ? theirPicks : ourPicks;
+  const baseline = banning ? theirDepth : ourDepth;
+  $('suggestion-title').textContent = banning ? 'Opponent losses to consider' : 'Comfort picks to consider';
+  $('suggestion-copy').textContent = banning
+    ? 'Options whose loss causes the largest drop in the opponent’s remaining depth.'
+    : 'Available comfort picks that leave our highest remaining depth. You choose.';
+
+  let candidates = rosterChampions(roster).filter((champion) => !gone.has(champion));
+  if (!banning && fitsRoles(roster, picks))
+    candidates = candidates.filter((champion) => fitsRoles(roster, [...picks, champion]));
+  const scored = candidates.map((champion) => {
+    const result = teamDepth(roster, new Set([...gone, ...(banning ? [champion] : [])]),
+      banning ? picks : [...picks, champion]);
+    return { champion, result, count: result.complete ? 0 : result.count };
+  });
+  const target = banning
+    ? Math.min(...scored.filter((item) => item.count < baseline.count).map((item) => item.count), Infinity)
+    : Math.max(...scored.map((item) => item.count), -1);
+  const choices = scored.filter((item) => banning
+    ? item.count < baseline.count && item.count === target
+    : item.count === target).sort((a, b) => a.champion.localeCompare(b.champion));
+
+  if (!choices.length) {
+    list.append(el('li', banning
+      ? 'No available opponent pick lowers their depth further.'
+      : 'No available comfort picks in this roster.'));
+    return;
+  }
+  list.append(...choices.slice(0, 6).map(({ champion, result, count }) => {
+    const item = el('li');
+    const detail = banning
+      ? `${champion} · depth falls to ${count} well-aimed bans`
+      : `${champion} · leaves ${result.complete ? 'all five roles filled' :
+        `${count} well-aimed ban${count === 1 ? '' : 's'}`}`;
+    const button = el('button', detail, { type: 'button', className: 'suggestion-button' });
+    button.onclick = () => recordChampion(champion);
+    item.append(button);
+    return item;
+  }));
+}
+
+function recordChampion(value) {
+  const game = currentGame();
+  const step = nextStep(game);
+  const champion = findChampion(value);
+  if (!champion) {
+    $('feedback').textContent = 'Choose a champion from the list.';
+    return false;
+  }
+  if (!step) return false;
+  const gone = unavailableChampions(state.series, state.gameIndex);
+  if (gone.has(champion)) {
+    $('feedback').textContent = `${champion} is unavailable: it was picked earlier or already used this game.`;
+    return false;
+  }
+  game.actions.push(champion);
+  $('champion-input').value = '';
+  $('feedback').textContent = '';
+  render();
+  $('champion-input')?.focus();
+  return true;
 }
 
 function render() {
-  const gone = new Set([...state.burned, ...state.bans]);
-  const now = breakPoint(state.roster, gone);
-  const roles = now.roles.map(title).join(' + ');
-  $('verdict').textContent = now.count === 0
-    ? `Out of comfort: ${roles} cannot all be covered.`
-    : `${now.count} well-aimed ban(s) break your comfort draft. Weakest: ${roles} ` +
-      `(for example ${now.champions.join(', ')}).`;
+  const game = currentGame();
+  const step = nextStep(game);
+  const gone = unavailableChampions(state.series, state.gameIndex);
+  const ourPicks = teamPicks(game, 'us');
+  const theirPicks = teamPicks(game, 'them');
+  const ourCurrentDepth = teamDepth(state.roster, gone, ourPicks);
+  const theirCurrentDepth = teamDepth(state.opponent, gone, theirPicks);
+  const finished = !step;
+  const nextGameGone = finished ? picksBurnedThrough(state.series, state.gameIndex) : gone;
+  const ourDepth = finished ? teamDepth(state.roster, nextGameGone) : ourCurrentDepth;
+  const theirDepth = finished ? teamDepth(state.opponent, nextGameGone) : theirCurrentDepth;
 
-  for (const kind of ['burned', 'bans']) {
-    $(kind).replaceChildren(...state[kind].map((c) =>
-      chip(c, 'Make available again', () => { state[kind] = without(state[kind], c); })));
-  }
+  renderSeriesBar();
+  $('draft-status').textContent = step
+    ? `Step ${game.actions.length + 1} of ${DRAFT_ORDER.length} · ${title(step.side)} ${step.type}`
+    : 'All 20 draft steps are complete.';
+  $('draft-status').className = step ? `turn-${step.side}` : 'turn-complete';
+  $('action-label').textContent = step ? `Record the ${step.type}` : 'Draft complete';
+  $('record-form').hidden = !step;
+  $('undo-action').hidden = !isLatestGame() || game.actions.length === 0;
+  $('undo-action').onclick = () => { game.actions.pop(); $('feedback').textContent = ''; render(); };
+  $('next-game').hidden = !(finished && isLatestGame() && state.series.games.length < 5);
+  $('next-game').onclick = () => {
+    if (!nextStep(currentGame()) && state.series.games.length < 5) {
+      state.series.games.push({ blue: 'us', actions: [] });
+      state.gameIndex = state.series.games.length - 1;
+      render();
+    }
+  };
+  $('record-form').onsubmit = (event) => {
+    event.preventDefault();
+    recordChampion($('champion-input').value);
+  };
+  renderBoard(game, step);
 
-  $('pools').replaceChildren(...ROLES.map((role) => {
-    const row = el('div', undefined, { className: 'role' });
-    const left = state.roster[role].filter((c) => !gone.has(c)).length;
-    const list = el('ul', undefined, { className: 'chips' });
-    list.append(...state.roster[role].map((c) => chip(c, `Remove from ${role}`,
-      () => { state.roster[role] = without(state.roster[role], c); }, gone.has(c))));
-    row.append(el('strong', `${title(role)} (${left})`,
-      { className: now.roles.includes(role) ? 'weak' : '' }), list, addForm(role));
-    return row;
-  }));
+  const label = finished ? 'Remaining depth after this game' : 'Live depth for this draft';
+  $('depth-caption').textContent = `${label} · measured in well-aimed bans, never games`;
+  $('depth-readouts').replaceChildren(
+    depthCard('Our team', ourDepth), depthCard('Opponent', theirDepth));
 
-  renderWeakPoints(gone);
-  renderOptions(gone);
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
+  const burned = [...new Set(state.series.games.slice(0, state.gameIndex)
+    .flatMap((past) => [...teamPicks(past, 'us'), ...teamPicks(past, 'them')]))];
+  $('burned-picks').replaceChildren(...(burned.length
+    ? burned.map((champion) => el('li', champion, { className: 'burned-chip' }))
+    : [el('li', 'No champions burned yet.')]));
+
+  renderSuggestions(step, game, gone, ourPicks, theirPicks, ourCurrentDepth, theirCurrentDepth);
+  renderPools('roster', 'our-pools', gone);
+  renderPools('opponent', 'opponent-pools', gone);
+  persist();
 }
 
 $('champions').append(...CHAMPIONS.map((c) => el('option', undefined, { value: c })));
-$('burn').onsubmit = (event) => {
-  event.preventDefault();
-  const input = event.target.elements.champion;
-  const champ = findChampion(input.value);
-  if (!champ) return reject(input);
-  const kind = event.submitter?.value ?? 'burned';
-  if ([...state.burned, ...state.bans].includes(champ)) return reject(input, `${champ} is already unavailable`);
-  state[kind].push(champ);
-  input.value = '';
+$('new-series').onclick = () => {
+  state.series = { games: [{ blue: 'us', actions: [] }] };
+  state.gameIndex = 0;
+  $('feedback').textContent = '';
   render();
 };
-$('reset-series').onclick = () => { state.burned = []; state.bans = []; render(); };
-$('reset-all').onclick = () => { state = sample(); render(); };
+$('champion-input').oninput = () => { $('feedback').textContent = ''; };
 render();

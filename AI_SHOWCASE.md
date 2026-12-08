@@ -35,3 +35,20 @@ browser at 360px.
 
 Takeaway: tests confirm the numbers, not what the interface claims they mean.
 Name the unit of every metric in the task.
+
+## Second Junie run: the pick and ban organizer
+
+Research of the category brief showed the first version missed it: coaches asked
+for a tool that tracks pick/ban phases as Fearless shrinks the pools. Junie
+(`junie-lite`) was given the rules explicitly (the 20-step order, what carries
+over between games, how locked picks fill roles) and wrote `src/series.js`, its
+tests and the new draft-room UI.
+
+Claude Code then reviewed it and drove a full two-game draft in a headless
+browser. One gap: pick suggestions could offer a champion whose only role was
+already filled, because depth treated it as an off-role pick. Fixed with
+`fitsRoles` and a test. The options panel was also moved next to the board and
+limited to six entries.
+
+Takeaway: give the agent the domain rules as testable statements, then play the
+product the way its user would.
